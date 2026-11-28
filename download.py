@@ -1,9 +1,33 @@
 import requests
 import os
+from datetime import datetime
 
 TOKEN = os.getenv('SM_MS_TOKEN')
 url = "https://s.ee/api/v1/files"
 headers = {"Authorization": TOKEN}
+
+LOG_FILE = "download_log.txt"
+
+
+def count_images():
+    """统计 images 目录下的文件数量"""
+    if not os.path.exists("images"):
+        return 0
+    return len([f for f in os.listdir("images") if os.path.isfile(os.path.join("images", f))])
+
+
+def write_log(start_count, end_count):
+    """把最新记录写到日志文件第一行"""
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    new_line = f"{now} - 任务开始前文件数量为：{start_count} 任务完成后文件数量为：{end_count}\n"
+
+    old_content = ""
+    if os.path.exists(LOG_FILE):
+        with open(LOG_FILE, "r", encoding="utf-8") as f:
+            old_content = f.read()
+
+    with open(LOG_FILE, "w", encoding="utf-8") as f:
+        f.write(new_line + old_content)
 
 
 def fetch_all_files():
@@ -32,7 +56,6 @@ def fetch_all_files():
 
 
 def download_file(url, filename):
-    filename = filename.lower()
     filepath = os.path.join("images", filename)
 
     response = requests.get(url, stream=True)
@@ -47,6 +70,10 @@ def download_file(url, filename):
 
 
 if __name__ == "__main__":
+    # 任务开始前统计
+    start_count = count_images()
+    print(f"任务开始前文件数量: {start_count}")
+
     all_data = fetch_all_files()
     print(f"总计获取到 {len(all_data)} 条记录")
 
@@ -55,7 +82,9 @@ if __name__ == "__main__":
 
     c = 0
     for item in all_data:
-        filename = item['filename']
+        original = item['filename']
+        store = item['storename']
+        filename = f"{original}_{store}"
         file_url = item['url']
         c += 1
 
@@ -64,3 +93,9 @@ if __name__ == "__main__":
         print(f"\n[{c}/{len(all_data)}] {status} | {filename}")
         print(f"  URL: {file_url}")
         print("-" * 60)
+
+    # 任务完成后统计并写日志
+    end_count = count_images()
+    write_log(start_count, end_count)
+    print(f"\n任务完成后文件数量: {end_count}")
+    print(f"日志已写入 {LOG_FILE}")
